@@ -7,8 +7,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from pathlib import Path
-from main import K_VALUES, run_dataset1
-
+from main import K_VALUES, run_dataset1, run_dataset2
 
 FIGURES_DIR = Path("figures")
 RESULTS_DIR = Path("results")
@@ -301,13 +300,76 @@ def export_cluster_point_data(metrics, dataset_name):
         print(f"{dataset_name}, K = {k}: exported {k} cluster csv files")
 
 
+def model_selection_table_plot(metrics, dataset_name):
+
+    rows = []
+
+    selected_k = metrics[dataset_name]["selected_k"]
+
+    # get the model selection results for each k
+    for k in K_VALUES:
+
+        train_sse = metrics[dataset_name][k]["train"]["sse"]["mean"]
+
+        val_silhouette = metrics[dataset_name][k]["validation"]["silhouette"]["mean"]
+
+        representative = metrics[dataset_name][k]["representative_model"]
+
+        # handle the undefined silhouette score for k=1
+        if np.isnan(val_silhouette):
+            val_silhouette = "N/A"
+        else:
+            val_silhouette = f"{val_silhouette:.4f}"
+
+        # identify the selected k
+        selected = ""
+
+        if k == selected_k:
+            selected = "Yes"
+
+        rows.append({
+            "K": k,
+            "Mean Val Silhouette": val_silhouette,
+            "Mean Train SSE": f"{train_sse:.4f}",
+            "Rep. Model SSE": f"{representative['training_sse']:.4f}",
+            "Rep. Seed": representative["seed"],
+            "Selected": selected
+        })
+
+    table = pd.DataFrame(rows)
+
+    # create the model selection table
+    fig, ax = plt.subplots(figsize=(12, 3))
+
+    ax.axis("off")
+
+    ax.table(
+        cellText=table.values,
+        colLabels=table.columns,
+        cellLoc="center",
+        loc="center"
+    )
+
+    ax.set_title("Model Selection Across K Values")
+
+    plt.tight_layout()
+    plt.savefig(
+        FIGURES_DIR / dataset_name / "model_selection_table.png",
+        dpi=300
+    )
+    plt.close(fig)
+
+    print("\nModel Selection Table")
+    print(table.to_string(index=False))
+
+
 if __name__ == "__main__":
 
     metrics = {}
 
     # run the dataset experiments
-    run_dataset1(metrics)
-    # run_dataset2(metrics)
+    # run_dataset1(metrics)
+    run_dataset2(metrics)
     # run_dataset3(metrics)
     # run_dataset4(metrics)
     # run_dataset5(metrics)
@@ -324,6 +386,7 @@ if __name__ == "__main__":
         silhouette_coefficient_plot(metrics, dataset_name)
         sse_train_val_plot(metrics, dataset_name)
         cluster_assignment_scatter_plot(metrics, dataset_name)
+        model_selection_table_plot(metrics, dataset_name)
         ssb_table_plot(metrics, dataset_name)
 
         # export the point data for each cluster

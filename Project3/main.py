@@ -380,6 +380,96 @@ def run_dataset1(metrics):
         print(f"  test mean: {test_result['mean']:.4f}")
         print(f"  test std:  {test_result['std']:.4f}")
 
+def run_dataset2(metrics):
+
+    print("\n-----------DATASET 2 -----------")
+
+    dataset_number = 2
+
+    data, X_train, X_val, X_test = load_and_split_data(dataset_number)
+
+    print(f"Total observations: {len(data)}")
+    print(f"Dimensions: {data.shape[1]}")
+    print(f"Training observations: {len(X_train)}")
+    print(f"Validation observations: {len(X_val)}")
+    print(f"Testing observations: {len(X_test)}")
+
+    # train the models and store the results for dataset 2
+    metrics["dataset2"] = train(X_train, X_val)
+
+    # store the original data and splits
+    metrics["dataset2"]["data"] = data
+    metrics["dataset2"]["X_train"] = X_train
+    metrics["dataset2"]["X_val"] = X_val
+    metrics["dataset2"]["X_test"] = X_test
+
+    # select the representative model for each k
+    select_representative_models(metrics["dataset2"])
+
+    # select the best k based on validation performance
+    selected_k = select_best_k(metrics["dataset2"])
+
+    # select the final representative model for the dataset
+    select_final_representative_model(metrics["dataset2"])
+
+    # evaluate the 30 trained models for the selected k
+    evaluate_test(metrics["dataset2"])
+
+    # apply each representative model to the entire dataset
+    evaluate_representative_models(metrics["dataset2"])
+
+    # print the metrics we want to compare
+    metric_names = [
+        "sse_per_observation",
+        "ssb_per_observation",
+        "silhouette"
+    ]
+
+    for k in K_VALUES:
+
+        print(f"\nK = {k}")
+
+        for metric in metric_names:
+
+            train_result = metrics["dataset2"][k]["train"][metric]
+            val_result = metrics["dataset2"][k]["validation"][metric]
+
+            print(f"\n{metric}:")
+            print(f"  train mean: {train_result['mean']:.4f}")
+            print(f"  train std:  {train_result['std']:.4f}")
+            print(f"  val mean:   {val_result['mean']:.4f}")
+            print(f"  val std:    {val_result['std']:.4f}")
+
+    # print the representative model selected for each k
+    print("\n-----------REPRESENTATIVE MODELS-----------")
+
+    for k in K_VALUES:
+
+        representative = metrics["dataset2"][k]["representative_model"]
+
+        print(f"\nK = {k}")
+        print(f"Seed: {representative['seed']}")
+        print(f"Training SSE: {representative['training_sse']:.4f}")
+
+    # print the final representative model for the dataset
+    final_model = metrics["dataset2"]["final_representative_model"]
+
+    print("\n-----------FINAL REPRESENTATIVE MODEL-----------")
+    print(f"Selected K: {final_model['k']}")
+    print(f"Seed: {final_model['seed']}")
+    print(f"Training SSE: {final_model['training_sse']:.4f}")
+
+    # print the testing results for the selected k
+    print(f"\n-----------SELECTED K = {selected_k} TEST RESULTS-----------")
+
+    for metric in metric_names:
+
+        test_result = metrics["dataset2"][selected_k]["test"][metric]
+
+        print(f"\n{metric}:")
+        print(f"  test mean: {test_result['mean']:.4f}")
+        print(f"  test std:  {test_result['std']:.4f}")
+
 
 if __name__ == "__main__":
 
