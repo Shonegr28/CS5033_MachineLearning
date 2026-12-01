@@ -7,7 +7,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from pathlib import Path
-from main import K_VALUES, run_dataset1, run_dataset2
+from main import K_VALUES, run_dataset1, run_dataset2, run_dataset3, run_dataset4, run_dataset5, run_dataset6, run_dataset7
 
 FIGURES_DIR = Path("figures")
 RESULTS_DIR = Path("results")
@@ -363,18 +363,117 @@ def model_selection_table_plot(metrics, dataset_name):
     print(table.to_string(index=False))
 
 
+def combined_performance_table_plot(metrics):
+
+    rows = []
+
+    for dataset_number in range(1, 8):
+
+        dataset_name = f"dataset{dataset_number}"
+        dataset_metrics = metrics[dataset_name]
+
+        selected_k = dataset_metrics["selected_k"]
+
+        # get the testing metrics for the selected k across 30 runs
+        test_metrics = dataset_metrics[selected_k]["test"]
+
+        sse = test_metrics["sse_per_observation"]
+        ssb = test_metrics["ssb_per_observation"]
+        silhouette = test_metrics["silhouette"]
+
+        rows.append({
+            "Dataset": dataset_number,
+            "Dimensions": dataset_metrics["data"].shape[1],
+            "Selected K": selected_k,
+            "Test SSE/n": f"{sse['mean']:.4f} ± {sse['std']:.4f}",
+            "Test SSB/n": f"{ssb['mean']:.4f} ± {ssb['std']:.4f}",
+            "Test Silhouette": f"{silhouette['mean']:.4f} ± {silhouette['std']:.4f}"
+        })
+
+    table = pd.DataFrame(rows)
+
+    # create the combined performance table
+    fig, ax = plt.subplots(figsize=(13, 3))
+
+    ax.axis("off")
+
+    ax.table(
+        cellText=table.values,
+        colLabels=table.columns,
+        cellLoc="center",
+        loc="center"
+    )
+
+    ax.set_title("Combined Testing Performance (Mean ± Std)")
+
+    plt.tight_layout()
+    plt.savefig(
+        FIGURES_DIR / "combined_performance_table.png",
+        dpi=300
+    )
+    plt.close(fig)
+
+    print("\nCombined Testing Performance")
+    print(table.to_string(index=False))
+
+
+def silhouette_comparison_plot(metrics):
+
+    dataset_numbers = []
+    means = []
+    stds = []
+
+    for dataset_number in range(1, 8):
+
+        dataset_name = f"dataset{dataset_number}"
+        dataset_metrics = metrics[dataset_name]
+
+        selected_k = dataset_metrics["selected_k"]
+
+        # get the testing silhouette for the selected k
+        silhouette = dataset_metrics[selected_k]["test"]["silhouette"]
+
+        dataset_numbers.append(dataset_number)
+        means.append(silhouette["mean"])
+        stds.append(silhouette["std"])
+
+    # compare testing silhouette across all datasets
+    plt.figure(figsize=(8, 5))
+
+    plt.bar(
+        dataset_numbers,
+        means,
+        yerr=stds,
+        capsize=4
+    )
+
+    plt.xlabel("Dataset")
+    plt.ylabel("Mean Testing Silhouette Coefficient")
+    plt.title("Silhouette Coefficient Comparison")
+
+    plt.xticks(dataset_numbers)
+    plt.ylim(-1, 1)
+
+    plt.tight_layout()
+    plt.savefig(
+        FIGURES_DIR / "silhouette_comparison.png",
+        dpi=300
+    )
+    plt.close()
+
+
 if __name__ == "__main__":
 
     metrics = {}
 
     # run the dataset experiments
-    # run_dataset1(metrics)
+    run_dataset1(metrics)
     run_dataset2(metrics)
-    # run_dataset3(metrics)
-    # run_dataset4(metrics)
-    # run_dataset5(metrics)
-    # run_dataset6(metrics)
-    # run_dataset7(metrics)
+    run_dataset3(metrics)
+    run_dataset4(metrics)
+    run_dataset5(metrics)
+    run_dataset6(metrics)
+    run_dataset7(metrics)
 
     # generate plots and tables for each completed dataset
     for dataset_name in metrics:
@@ -389,7 +488,11 @@ if __name__ == "__main__":
         model_selection_table_plot(metrics, dataset_name)
         ssb_table_plot(metrics, dataset_name)
 
+        
         # export the point data for each cluster
         export_cluster_point_data(metrics, dataset_name)
 
         print(f"\nSaved graphics and cluster data for {dataset_name}")
+
+    combined_performance_table_plot(metrics)
+    silhouette_comparison_plot(metrics)
