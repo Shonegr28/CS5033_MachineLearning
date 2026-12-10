@@ -208,7 +208,7 @@ def plot_policy_comparison(random_values, optimal_values):
     difference = optimal_values - random_values
 
     # create the folder for the comparison figure
-    output_folder = Path(__file__).resolve().parent / "figures/comparison"
+    output_folder = Path(__file__).resolve().parent / "figures/optimal_policy_comparison"
     output_folder.mkdir(parents=True, exist_ok=True)
 
     # calculate the color scale limit
@@ -356,6 +356,203 @@ def evaluate_b6():
 
     return policy, value_history, change_history
 
+
+def plot_optimal_policy_comparison(original_policy, modified_policy, variant):
+    # create a separate folder for optimal policy comparisons
+    output_folder = Path(__file__).resolve().parent / "figures/optimal_policy_comparison"
+    output_folder.mkdir(parents=True, exist_ok=True)
+
+    arrows = {
+        "north": "↑",
+        "south": "↓",
+        "east": "→",
+        "west": "←"
+    }
+
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5),
+                             constrained_layout=True)
+
+    fig.suptitle(f"Optimal Policy Comparison - Original vs {variant}")
+
+    changed_states = []
+
+    for row in range(GRID_SIZE):
+        for col in range(GRID_SIZE):
+            state = (row, col)
+
+            # get the optimal actions from both policies
+            original_actions = set()
+            modified_actions = set()
+
+            for action in ACTIONS:
+                if original_policy[state][action] > 0:
+                    original_actions.add(action)
+
+                if modified_policy[state][action] > 0:
+                    modified_actions.add(action)
+
+            # highlight states where the optimal actions changed
+            color = "#ffffbf"
+
+            if original_actions != modified_actions:
+                changed_states.append(state)
+
+                if modified_actions - original_actions:
+                    color = "#a6d96a"
+                else:
+                    color = "#f46d43"
+
+            # draw the original and modified policy cells
+            for ax, actions in zip(axes, [original_actions, modified_actions]):
+                cell = plt.Rectangle(
+                    (col - 0.5, row - 0.5), 1, 1,
+                    facecolor=color,
+                    edgecolor="gray"
+                )
+
+                ax.add_patch(cell)
+
+                # display all optimal actions in the cell
+                text = ""
+
+                for action in ACTIONS:
+                    if action in actions:
+                        text += arrows[action] + " "
+
+                if state == A:
+                    text = "A\n" + text
+                elif state == B:
+                    text = "B\n" + text
+
+                ax.text(
+                    col, row, text.strip(),
+                    ha="center", va="center", fontsize=13
+                )
+
+    # format both grids
+    axes[0].set_title("Original Optimal Policy (B = 5)")
+    axes[1].set_title(f"{variant} Optimal Policy")
+
+    for ax in axes:
+        ax.set_xlim(-0.5, GRID_SIZE - 0.5)
+        ax.set_ylim(GRID_SIZE - 0.5, -0.5)
+        ax.set_xticks(range(GRID_SIZE))
+        ax.set_yticks(range(GRID_SIZE))
+        ax.set_xlabel("Column")
+        ax.set_ylabel("Row")
+        ax.set_aspect("equal")
+
+    # explain the colors used in the comparison
+    fig.supxlabel(
+        "yellow: unchanged | green: new optimal actions | red: removed actions only",
+        fontsize=10
+    )
+
+    # save the comparison figure
+    filename = output_folder / f"optimal_policy_{variant}.png"
+
+    fig.savefig(filename, dpi=300,
+                bbox_inches="tight", facecolor="white")
+
+    plt.close(fig)
+
+    # report how many states changed and their locations
+    print(f"\n--- Original vs {variant} Policy ---")
+    print(f"Changed states: {len(changed_states)}/{GRID_SIZE ** 2}")
+    print(f"Locations: {changed_states}")
+    print(f"Saved: {filename}")
+
+
+def plot_results_summary(experiments):
+    # create the folder for the summary table
+    output_folder = Path(__file__).resolve().parent / "figures/summary"
+    output_folder.mkdir(parents=True, exist_ok=True)
+
+    # metrics that we want to compare across experiments
+    metrics = [
+        "Reward at B",
+        "Mean state value",
+        "State A value",
+        "State B value",
+        "Maximum state value",
+        "Minimum state value",
+        "Positive-valued states",
+        "Maximum absolute change"
+    ]
+
+    columns = ["Metric"]
+    table_data = []
+
+    for metric in metrics:
+        table_data.append([metric])
+
+    # calculate the metrics for each experiment
+    for name, b_reward, values, changes in experiments:
+        columns.append(name)
+
+        final_values = values[-1]
+        final_changes = changes[-1]
+
+        results = [
+            f"{b_reward}",
+            f"{np.mean(final_values):.4f}",
+            f"{final_values[A]:.4f}",
+            f"{final_values[B]:.4f}",
+            f"{np.max(final_values):.4f}",
+            f"{np.min(final_values):.4f}",
+            f"{np.sum(final_values > 0)}/25",
+            f"{np.max(np.abs(final_changes)):.4f}"
+        ]
+
+        for i in range(len(metrics)):
+            table_data[i].append(results[i])
+
+    # create the summary table
+    fig, ax = plt.subplots(figsize=(10, 3.8))
+    ax.axis("off")
+
+    ax.set_title(
+        "Experimental Results After Ten Evaluation Sweeps",
+        fontsize=13,
+        pad=15
+    )
+
+    table = ax.table(
+        cellText=table_data,
+        colLabels=columns,
+        cellLoc="center",
+        colWidths=[0.32, 0.17, 0.17, 0.17, 0.17],
+        loc="center"
+    )
+
+    table.auto_set_font_size(False)
+    table.set_fontsize(11)
+    table.scale(1, 1.7)
+
+    # format the header and metric names
+    for (row, col), cell in table.get_celld().items():
+        cell.set_edgecolor("gray")
+        cell.set_linewidth(0.5)
+
+        if row == 0:
+            cell.set_facecolor("#a6d96a")
+            cell.set_text_props(weight="bold")
+        elif col == 0:
+            cell.set_facecolor("#ffffbf")
+            cell.set_text_props(ha="left")
+        else:
+            cell.set_facecolor("white")
+
+    # save the summary table
+    filename = output_folder / "results_summary.png"
+
+    fig.savefig(filename, dpi=300,
+                bbox_inches="tight", facecolor="white")
+
+    plt.close(fig)
+
+    print(f"Saved: {filename}")
+
 if __name__ == "__main__":
 
     # steps 3-4: uniform random policy
@@ -416,9 +613,33 @@ if __name__ == "__main__":
     b6_policy, b6_values, b6_changes = evaluate_b6()
 
     # generate and save the b6 figures
-    plot_results(
-        b6_values,
-        b6_changes,
-        "B6 Optimal Policy",
-        "figures/B6"
+    # plot_results(
+    #     b6_values,
+    #     b6_changes,
+    #     "B6 Optimal Policy",
+    #     "figures/B6"
+    # )
+
+        # compare the original optimal policy with b7
+    plot_optimal_policy_comparison(
+        optimal_policy,
+        b7_policy,
+        "B7"
     )
+
+    # compare the original optimal policy with b6
+    plot_optimal_policy_comparison(
+        optimal_policy,
+        b6_policy,
+        "B6"
+    )
+
+        # summarize the results of all four experiments
+    experiments = [
+        ("Random", 5, random_values, random_changes),
+        ("Optimal", 5, optimal_value_history, optimal_change_history),
+        ("B7", 7, b7_values, b7_changes),
+        ("B6", 6, b6_values, b6_changes)
+    ]
+
+    plot_results_summary(experiments)
